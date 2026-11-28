@@ -1,0 +1,31 @@
+name = "ssro-water-solution"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+# Keep any variables/bindings you already set in the Cloudflare dashboard.
+keep_vars = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ssro-water-solution"
+database_id = "44d42984-4b9c-4dee-9933-74f01d0f6547"
+migrations_dir = "migrations"
+
+[[send_email]]
+name = "EMAIL"
+
+[vars]
+# GitHub repo that stores admin-uploaded images (uploads/ folder).
+GH_OWNER = "nav-neet-kumar"
+GH_REPO = "ssro-water-solution"
+GH_BRANCH = "main"
+
+# Secrets (set with `wrangler secret put` or in the dashboard, never in this file):
+#   ADMIN_PASSWORD  - admin panel login
+#   GITHUB_TOKEN    - fine-grained token, Contents: read & write on this repo (needed for image uploads)
