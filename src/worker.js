@@ -4,6 +4,33 @@
 const PAGES = new Set(["/", "/purifiers.html", "/accessories.html", "/amc.html", "/installation.html", "/about.html", "/updates.html", "/contact.html"]);
 const HTML = "text/html;charset=UTF-8";
 
+// GitHub repo that holds the images (public/img, public/files) and admin uploads (uploads/).
+// The repo must be PUBLIC for images to load without a token. Change these 3 values if your repo differs,
+// or override them with GH_OWNER / GH_REPO / GH_BRANCH variables.
+const GH_DEFAULTS = { owner: "nav-neet-kumar", repo: "ssro-water-solution", branch: "main" };
+const gh = env => ({ owner: env.GH_OWNER || GH_DEFAULTS.owner, repo: env.GH_REPO || GH_DEFAULTS.repo, branch: env.GH_BRANCH || GH_DEFAULTS.branch });
+
+// In the single-file build, scripts/build-single.mjs defines EMBEDDED (pages, css, js) above this code.
+const embedded = typeof EMBEDDED !== "undefined" ? EMBEDDED : null;
+const RAW_TYPES = { webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", pdf: "application/pdf", svg: "image/svg+xml", ico: "image/x-icon" };
+
+async function githubRaw(env, repoPath, ttl) {
+  const g = gh(env);
+  const r = await fetch(`https://raw.githubusercontent.com/${g.owner}/${g.repo}/${g.branch}/${repoPath}`, { cf: { cacheEverything: true, cacheTtl: ttl } });
+  if (!r.ok) return new Response("Not found", { status: 404 });
+  const ext = repoPath.split(".").pop().toLowerCase();
+  return new Response(r.body, { headers: { "content-type": RAW_TYPES[ext] || "application/octet-stream", "cache-control": `public, max-age=${ttl}`, "x-content-type-options": "nosniff" } });
+}
+
+// One place that reads static files: Workers static assets (repo deploy) or embedded + GitHub (single-file paste).
+async function assetFetch(env, origin, path) {
+  if (!embedded) return env.ASSETS.fetch(new Request(origin + path));
+  const f = embedded[path];
+  if (f) return new Response(f[1], { headers: { "content-type": f[0], "cache-control": "public, max-age=300" } });
+  if (/^\/(img|files)\/[\w./-]+$/.test(path) && !path.includes("..")) return githubRaw(env, "public" + path, 86400);
+  return new Response("Not found", { status: 404 });
+}
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json;charset=UTF-8", "cache-control": "no-store" } });
 
@@ -91,8 +118,8 @@ async function uploadImage(request, env) {
   if (file.size > 6 * 1024 * 1024) return json({ error: "Image is larger than 6 MB" }, 400);
   const base = slugify(String(file.name || "image").replace(/\.[^.]+$/, "")) || "image";
   const name = `${Date.now().toString(36)}-${base}.${ext}`;
-  const body = { message: `Upload ${name} from admin panel`, content: toBase64(new Uint8Array(await file.arrayBuffer())), branch: env.GH_BRANCH || "main" };
-  const r = await fetch(`https://api.github.com/repos/${env.GH_OWNER}/${env.GH_REPO}/contents/uploads/${name}`, {
+  const body = { message: `Upload ${name} from admin panel`, content: toBase64(new Uint8Array(await file.arrayBuffer())), branch: gh(env).branch };
+  const r = await fetch(`https://api.github.com/repos/${gh(env).owner}/${gh(env).repo}/contents/uploads/${name}`, {
     method: "PUT", headers: { ...ghHeaders(env), "content-type": "application/json" }, body: JSON.stringify(body)
   });
   if (!r.ok) { console.error("GitHub upload", r.status, await r.text()); return json({ error: `GitHub rejected the upload (${r.status}). Check GITHUB_TOKEN permissions.` }, 502); }
@@ -100,11 +127,12 @@ async function uploadImage(request, env) {
 }
 
 async function serveUpload(request, env, ctx, name) {
-  if (!/^[a-z0-9][a-z0-9._-]*\.(jpg|jpeg|png|webp|gif)$/.test(name) || !env.GITHUB_TOKEN) return null;
+  if (!/^[a-z0-9][a-z0-9._-]*\.(jpg|jpeg|png|webp|gif)$/.test(name)) return null;
+  if (!env.GITHUB_TOKEN) { const r = await githubRaw(env, "uploads/" + name, 300); return r.ok ? r : null; } // public repo: no token needed to read
   const cache = caches.default, key = new Request(new URL(request.url).origin + "/uploads/" + name);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const r = await fetch(`https://api.github.com/repos/${env.GH_OWNER}/${env.GH_REPO}/contents/uploads/${name}?ref=${encodeURIComponent(env.GH_BRANCH || "main")}`, {
+  const r = await fetch(`https://api.github.com/repos/${gh(env).owner}/${gh(env).repo}/contents/uploads/${name}?ref=${encodeURIComponent(gh(env).branch)}`, {
     headers: { ...ghHeaders(env), Accept: "application/vnd.github.raw+json" }
   });
   if (!r.ok) return null;
@@ -129,14 +157,14 @@ const attr = v => escapeHtml(v);
 let partialCache = {};
 async function partial(env, origin, name) {
   if (!partialCache[name]) {
-    const r = await env.ASSETS.fetch(new Request(`${origin}/partials/${name}.html`));
+    const r = await assetFetch(env, origin, `/partials/${name}.html`);
     partialCache[name] = r.ok ? await r.text() : "";
   }
   return partialCache[name];
 }
 
 async function renderPage(env, origin, file, navPath, seo) {
-  const r = await env.ASSETS.fetch(new Request(`${origin}/${file}`));
+  const r = await assetFetch(env, origin, `/${file}`);
   if (!r.ok) return null;
   let html = await r.text();
   let header = await partial(env, origin, "header");
@@ -345,7 +373,7 @@ export default {
       if (path.startsWith("/uploads/")) return (await serveUpload(request, env, ctx, path.slice(9))) || notFound();
 
       if (path === "/admin" || path === "/admin/") {
-        const r = await env.ASSETS.fetch(new Request(origin + "/admin/index.html"));
+        const r = await assetFetch(env, origin, "/admin/index.html");
         return new Response(r.body, { headers: { "content-type": HTML, "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" } });
       }
 
@@ -361,7 +389,7 @@ export default {
 
       if (path.startsWith("/partials/")) return notFound();
 
-      const asset = await env.ASSETS.fetch(request);
+      const asset = await assetFetch(env, origin, path);
       if (asset.status === 404) return notFound();
       const res = new Response(asset.body, asset);
       if (path.startsWith("/img/")) res.headers.set("cache-control", "public, max-age=86400");

@@ -22,6 +22,13 @@ Cloudflare Worker + static assets + D1 database. Files and images live in this G
    - `GITHUB_TOKEN` – fine-grained personal access token, repository = this repo only, permission *Contents: Read and write*. Needed for admin image upload and for serving `/uploads/*`.
 4. **Enquiry emails** – in Admin → Business & SEO, enter the recipient address(es) and save. (Or set a `NOTIFY_DEFAULT_EMAIL` variable.)
 
+## Alternative: paste a single file into the Cloudflare dashboard
+No Wrangler or GitHub integration needed. Pages/CSS/JS are embedded in `dist/worker.single.js`; images and the brochure are loaded from this repo, so **the repo must be public** and contain the `public/` folder at its root.
+1. Check `GH_DEFAULTS` (owner / repo / branch) at the top of `dist/worker.single.js`.
+2. Cloudflare → Workers → your Worker → Edit code → replace everything with `dist/worker.single.js` → Deploy.
+3. Existing bindings (`DB`, `EMAIL`) and the `ADMIN_PASSWORD` secret keep working.
+After editing anything in `src/` or `public/`, regenerate with `npm run build:single`.
+
 ## Local development
 ```
 npm install
