@@ -137,6 +137,12 @@
     if (m) { const o = document.body.classList.toggle("menu-open"); m.setAttribute("aria-expanded", o); }
   });
 
+  /* brochure lightbox */
+  document.addEventListener("click", e => {
+    const z = e.target.closest("[data-zoom]");
+    if (z) { let lb = document.querySelector(".lightbox"); if (!lb) { lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = "<img alt=''>"; document.body.appendChild(lb); lb.onclick = () => lb.classList.remove("open"); document.addEventListener("keydown", k => { if (k.key === "Escape") lb.classList.remove("open"); }); } lb.firstChild.src = z.dataset.zoom; lb.classList.add("open"); }
+  });
+
   /* run page init once data arrives */
   S.ready = fn => S.load().then(d => { S.common(d); return fn(d); }).catch(err => { console.error(err); S.common({ settings: {} }); });
 })();

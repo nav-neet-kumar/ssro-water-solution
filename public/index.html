@@ -11,33 +11,34 @@
 <body>
 {{HEADER}}
 
-<section class="top-carousel" id="top-carousel" aria-label="Featured updates" hidden>
-  <div id="carousel-track" class="carousel-track"></div>
-  <button class="carousel-arrow prev" type="button" aria-label="Previous slide" onclick="carouselPrev()">‹</button>
-  <button class="carousel-arrow next" type="button" aria-label="Next slide" onclick="carouselNext()">›</button>
-  <div id="carousel-dots" class="carousel-dots"></div>
+<section class="slider" id="slider" aria-roledescription="carousel" aria-label="Featured">
+  <div class="slides" id="slides">
+    <article class="slide active" data-label="Welcome" aria-roledescription="slide">
+      <div class="container slide-in">
+        <div class="s-copy">
+          <span class="s-badge">Oxy Vera water purifiers • RO service • Delhi NCR</span>
+          <h1 id="hero-title">Pure water at home, <em>installed &amp; serviced</em> by experts.</h1>
+          <p class="s-lead" id="hero-desc">Buy RO + UV + UF purifiers with Copper Zinc Alkaline, or book repair, servicing and AMC. Delivered and installed at your doorstep.</p>
+          <div class="actions"><a class="btn whitebtn" href="/purifiers.html">Shop water purifiers</a><a class="btn wa" data-wa href="https://wa.me/919911495902" target="_blank" rel="noopener">💬 WhatsApp us</a><a class="btn outlinebtn" data-tel href="tel:+919911495902">☎ Call now</a></div>
+          <div class="trust-row"><span>✓ Home &amp; office</span><span>✓ Doorstep installation</span><span>✓ Ship on WhatsApp</span><span>✓ AMC plans</span></div>
+        </div>
+        <div class="s-visual">
+          <div class="s-disc"></div>
+          <img src="/img/brand/hero.webp" alt="Oxy Vera Next Gen water purifier, RO + UV + UF with Copper Zinc Alkaline" width="320" height="440" fetchpriority="high">
+          <div class="chip-float a">RO + UV + UF<small>Double purification</small></div>
+          <div class="chip-float b">Copper Zinc Alkaline<small>Maintains minerals</small></div>
+          <div class="chip-float c">TDS tested<small>Safe, great-tasting water</small></div>
+        </div>
+      </div>
+    </article>
+  </div>
+  <button class="s-arrow prev" type="button" aria-label="Previous slide" hidden>‹</button>
+  <button class="s-arrow next" type="button" aria-label="Next slide" hidden>›</button>
+  <div class="s-dots" id="s-dots" hidden></div>
+  <div class="s-bar" hidden><i id="s-bar"></i></div>
 </section>
 
 <main>
-<section class="hero">
-  <div class="container hero-grid">
-    <div class="hero-copy">
-      <span class="eyebrow">Oxy Vera water purifiers • RO service • Delhi NCR</span>
-      <h1 id="hero-title">Pure water at home, <em>installed &amp; serviced</em> by experts.</h1>
-      <p class="lead" id="hero-desc">Buy RO + UV + UF purifiers with Copper Zinc Alkaline, or book repair, servicing and AMC. Delivered and installed at your doorstep.</p>
-      <div class="actions"><a class="btn primary" href="/purifiers.html">Shop water purifiers</a><a class="btn wa" data-wa href="https://wa.me/919911495902" target="_blank" rel="noopener">💬 WhatsApp us</a><a class="btn" data-tel href="tel:+919911495902">☎ Call now</a></div>
-      <div class="trust-row"><span>✓ Home &amp; office</span><span>✓ Doorstep installation</span><span>✓ Ship on WhatsApp</span><span>✓ AMC plans</span></div>
-    </div>
-    <div class="hero-visual">
-      <div class="disc"></div>
-      <img src="/img/brand/hero.webp" alt="Oxy Vera Next Gen water purifier, RO + UV + UF with Copper Zinc Alkaline" width="320" height="440" fetchpriority="high">
-      <div class="chip-float a">RO + UV + UF<small>Double purification</small></div>
-      <div class="chip-float b">Copper Zinc Alkaline<small>Maintains minerals</small></div>
-      <div class="chip-float c">TDS tested<small>Safe, great-tasting water</small></div>
-    </div>
-  </div>
-</section>
-
 <section class="section"><div class="container">
   <div class="section-head"><div><span class="eyebrow">Oxy Vera water purifiers</span><h2>Choose your purifier.</h2><p class="lead">Fully-automatic RO purifiers with full specifications. Tap “Ship / Order” and we’ll get your order started on WhatsApp.</p></div><a class="text-link" href="/purifiers.html">View all models →</a></div>
   <div id="featured" class="p-grid"></div>
