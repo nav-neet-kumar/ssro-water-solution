@@ -106,10 +106,20 @@ function toBase64(bytes) {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
-const ghHeaders = env => ({ Authorization: `Bearer ${env.GITHUB_TOKEN}`, "User-Agent": "ssro-worker", "X-GitHub-Api-Version": "2022-11-28" });
+// GitHub token: the GITHUB_TOKEN secret wins; otherwise the one saved from Admin > Business & SEO (D1 key secret_github_token).
+let _tok = { v: "", t: 0 };
+async function ghToken(env) {
+  if (env.GITHUB_TOKEN) return env.GITHUB_TOKEN;
+  if (Date.now() - _tok.t < 60000) return _tok.v;
+  const rows = await safeAll(env, "SELECT value FROM settings WHERE key='secret_github_token'");
+  _tok = { v: String((rows[0] && rows[0].value) || "").trim(), t: Date.now() };
+  return _tok.v;
+}
+const ghHeaders = (env, token) => ({ Authorization: `Bearer ${token}`, "User-Agent": "ssro-worker", "X-GitHub-Api-Version": "2022-11-28" });
 
 async function uploadImage(request, env) {
-  if (!env.GITHUB_TOKEN) return json({ error: "GITHUB_TOKEN secret is not set. Add it in Cloudflare, or paste an image URL instead." }, 501);
+  const token = await ghToken(env);
+  if (!token) return json({ error: "No GitHub token saved. Add it in Admin > Business & SEO > GitHub uploads, or paste an image URL instead." }, 501);
   const form = await request.formData().catch(() => null);
   const file = form && form.get("file");
   if (!file || typeof file === "string") return json({ error: "No file received" }, 400);
@@ -120,20 +130,21 @@ async function uploadImage(request, env) {
   const name = `${Date.now().toString(36)}-${base}.${ext}`;
   const body = { message: `Upload ${name} from admin panel`, content: toBase64(new Uint8Array(await file.arrayBuffer())), branch: gh(env).branch };
   const r = await fetch(`https://api.github.com/repos/${gh(env).owner}/${gh(env).repo}/contents/uploads/${name}`, {
-    method: "PUT", headers: { ...ghHeaders(env), "content-type": "application/json" }, body: JSON.stringify(body)
+    method: "PUT", headers: { ...ghHeaders(env, token), "content-type": "application/json" }, body: JSON.stringify(body)
   });
-  if (!r.ok) { console.error("GitHub upload", r.status, await r.text()); return json({ error: `GitHub rejected the upload (${r.status}). Check GITHUB_TOKEN permissions.` }, 502); }
+  if (!r.ok) { console.error("GitHub upload", r.status, await r.text()); return json({ error: `GitHub rejected the upload (${r.status}). Check the GitHub token (needs Contents: read & write on this repo).` }, 502); }
   return json({ ok: true, url: `/uploads/${name}` });
 }
 
 async function serveUpload(request, env, ctx, name) {
   if (!/^[a-z0-9][a-z0-9._-]*\.(jpg|jpeg|png|webp|gif)$/.test(name)) return null;
-  if (!env.GITHUB_TOKEN) { const r = await githubRaw(env, "uploads/" + name, 300); return r.ok ? r : null; } // public repo: no token needed to read
+  const token = await ghToken(env);
+  if (!token) { const r = await githubRaw(env, "uploads/" + name, 300); return r.ok ? r : null; } // public repo: no token needed to read
   const cache = caches.default, key = new Request(new URL(request.url).origin + "/uploads/" + name);
   const hit = await cache.match(key);
   if (hit) return hit;
   const r = await fetch(`https://api.github.com/repos/${gh(env).owner}/${gh(env).repo}/contents/uploads/${name}?ref=${encodeURIComponent(gh(env).branch)}`, {
-    headers: { ...ghHeaders(env), Accept: "application/vnd.github.raw+json" }
+    headers: { ...ghHeaders(env, token), Accept: "application/vnd.github.raw+json" }
   });
   if (!r.ok) return null;
   const res = new Response(r.body, { headers: { "content-type": EXT_TYPE[name.split(".").pop()] || "application/octet-stream", "cache-control": "public, max-age=86400" } });
@@ -246,7 +257,7 @@ async function api(request, env, ctx) {
       safeAll(env, "SELECT * FROM updates WHERE enabled=1 ORDER BY date(published_at) DESC, sort_order, id DESC"),
       safeAll(env, "SELECT * FROM purifiers WHERE enabled=1 ORDER BY sort_order, id")
     ]);
-    const pub = Object.fromEntries(settings.filter(x => !String(x.key).startsWith("notification_")).map(x => [x.key, x.value]));
+    const pub = Object.fromEntries(settings.filter(x => !String(x.key).startsWith("notification_") && !String(x.key).startsWith("secret_")).map(x => [x.key, x.value]));
     return json({ settings: pub, sections, services, products, amc, carousel, updates, purifiers });
   }
 
@@ -259,14 +270,33 @@ async function api(request, env, ctx) {
       safeAll(env, "SELECT * FROM enquiries ORDER BY datetime(created_at) DESC"), safeAll(env, "SELECT * FROM carousel_slides ORDER BY sort_order,id"),
       safeAll(env, "SELECT * FROM updates ORDER BY date(published_at) DESC, sort_order, id DESC"), safeAll(env, "SELECT * FROM purifiers ORDER BY sort_order, id")
     ]);
-    return json({ settings: Object.fromEntries(settings.map(x => [x.key, x.value])), sections, services, products, amc, images, enquiries, carousel, updates, purifiers, uploads_enabled: !!env.GITHUB_TOKEN });
+    const tok = await ghToken(env);
+    return json({ settings: Object.fromEntries(settings.filter(x => !String(x.key).startsWith("secret_")).map(x => [x.key, x.value])), sections, services, products, amc, images, enquiries, carousel, updates, purifiers, uploads_enabled: !!tok, token_source: env.GITHUB_TOKEN ? "secret" : tok ? "admin" : "none", token_hint: tok && !env.GITHUB_TOKEN ? "••••" + tok.slice(-4) : "" });
   }
 
   if (path === "/api/admin/upload" && method === "POST") return uploadImage(request, env);
 
+  if (path === "/api/admin/github-test" && method === "POST") {
+    const token = await ghToken(env);
+    if (!token) return json({ error: "No token saved yet." }, 400);
+    const r = await fetch(`https://api.github.com/repos/${gh(env).owner}/${gh(env).repo}`, { headers: ghHeaders(env, token) });
+    if (r.status === 401) return json({ error: "GitHub says the token is invalid or expired." }, 400);
+    if (r.status === 404) return json({ error: `Token cannot see ${gh(env).owner}/${gh(env).repo}. Give it access to this repository.` }, 400);
+    const d = await r.json().catch(() => ({}));
+    if (!d.permissions || !d.permissions.push) return json({ error: "Token can read the repo but cannot write. Enable Contents: Read and write." }, 400);
+    return json({ ok: true, repo: `${gh(env).owner}/${gh(env).repo}` });
+  }
+
   if (path === "/api/admin/settings" && method === "PUT") {
     const body = await request.json();
-    await env.DB.batch(Object.entries(body).map(([k, v]) => env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k, String(v))));
+    if ("secret_github_token" in body) {
+      const v = String(body.secret_github_token || "").trim();
+      if (v === "__clear__") await env.DB.prepare("DELETE FROM settings WHERE key='secret_github_token'").run();
+      else if (v && !v.startsWith("•")) await env.DB.prepare("INSERT INTO settings(key,value) VALUES('secret_github_token',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(v).run();
+      delete body.secret_github_token; _tok.t = 0;
+    }
+    for (const k of Object.keys(body)) if (k.startsWith("secret_")) delete body[k];
+    if (Object.keys(body).length) await env.DB.batch(Object.entries(body).map(([k, v]) => env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k, String(v))));
     return json({ ok: true });
   }
 

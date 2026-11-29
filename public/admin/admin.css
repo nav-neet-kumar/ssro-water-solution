@@ -22,3 +22,12 @@ body{background:#f1f7fa}
 .person-admin{border:1px solid #e0ebf2;padding:16px;border-radius:15px;margin:12px 0}
 @media(max-width:1000px){.grid4{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:800px){.side{position:static;width:100%;display:flex;flex-wrap:wrap;gap:4px;padding:12px}.side h2,.side .sub{display:none}.side button{width:auto;font-size:13px;padding:8px 10px}.layout{display:block}.main{margin:0;padding:16px}.fgrid{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two>.acard{margin-bottom:16px}
+.check-list{list-style:none;padding:0;margin:0}.check-list li{padding:7px 0;border-bottom:1px solid #eef3f6;font-size:14px;font-weight:600}.check-list .ok{color:#067647}.check-list .todo{color:#8a5200}.check-list a{font-weight:800;color:var(--blue);margin-left:6px}
+.mini{padding:8px 0;border-bottom:1px solid #eef3f6;font-size:14px}
+.tablewrap{overflow:auto;max-height:420px;border:1px solid #e3edf3;border-radius:12px}.qt{width:100%;border-collapse:collapse;font-size:14px}.qt th{position:sticky;top:0;background:#f1f7fa;text-align:left;padding:9px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.6px}.qt td{padding:7px 12px;border-top:1px solid #eef3f6}.qt input[type=number]{width:120px;padding:7px 9px}.qt input[type=checkbox]{width:18px;height:18px}
+.tb-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.qs{padding:9px 12px;border:1px solid #cfe0ea;border-radius:10px;min-width:220px;font:inherit}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.chip{border:1px solid #cfe0ea;background:#fff;border-radius:999px;padding:7px 14px;font:700 13px 'DM Sans';cursor:pointer}.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.pill{font:800 11px 'DM Sans';padding:3px 9px;border-radius:999px;background:#e8f5ff;color:#075a91;vertical-align:middle}.pill.New{background:#fff1d6;color:#8a5200}.pill.Completed{background:#dcfae6;color:#067647}.pill.Spam{background:#fee4e2;color:#b42318}
+@media(max-width:800px){.two{grid-template-columns:1fr}}
